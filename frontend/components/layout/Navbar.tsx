@@ -27,9 +27,12 @@ export default function Navbar() {
   }, []);
 
   const handleLogout = async () => {
-    await authService.signOut();
-    setUser(null);
-    router.push("/login");
+    try {
+      await authService.signOut();
+    } finally {
+      setUser(null);
+      router.replace("/login");
+    }
   };
 
   return (

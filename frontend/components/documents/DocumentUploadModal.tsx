@@ -25,17 +25,18 @@ export default function DocumentUploadModal({
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const selected = e.target.files[0];
-      if (!selected.name.toLowerCase().endsWith(".pdf")) {
-        setError("Only PDF files are supported.");
+      const accepted = [".pdf", ".xlsx", ".xlsm"];
+      const isAccepted = accepted.some((ext) => selected.name.toLowerCase().endsWith(ext));
+      if (!isAccepted) {
+        setError("Only PDF and Excel (.xlsx, .xlsm) files are supported.");
         setFile(null);
         return;
       }
       setFile(selected);
       setError(null);
       if (!title) {
-        // Auto-fill title from filename
-        const clean = selected.name.replace(/\.pdf$/i, "").replace(/[-_]/g, " ");
-        setTitle(clean);
+        const nameWithoutExt = selected.name.replace(/\.(pdf|xlsx|xlsm)$/i, "").replace(/[-_]/g, " ");
+        setTitle(nameWithoutExt.trim());
       }
     }
   };
@@ -111,12 +112,12 @@ export default function DocumentUploadModal({
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              PDF File
+              PDF or Excel File
             </label>
             <div className="border-2 border-dashed border-slate-300 hover:border-indigo-500 rounded-2xl p-6 text-center bg-slate-50 hover:bg-indigo-50/30 transition-all cursor-pointer relative">
               <input
                 type="file"
-                accept=".pdf"
+                accept=".pdf,.xlsx,.xlsm"
                 required
                 onChange={handleFileChange}
                 className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
@@ -134,10 +135,10 @@ export default function DocumentUploadModal({
                   <>
                     <UploadCloud className="w-10 h-10 text-slate-400 mb-2" />
                     <p className="text-sm font-semibold text-slate-700">
-                      Click to upload or drag &amp; drop PDF
+                      Click to upload or drag &amp; drop a file
                     </p>
                     <p className="text-xs text-slate-400 mt-1">
-                      Academic calendars, hostel manuals, fee rules (PDF only)
+                      Academic calendars, hostel manuals, fee rules, and spreadsheets
                     </p>
                   </>
                 )}

@@ -7,6 +7,7 @@ import ConversationList from "@/components/chat/ConversationList";
 import ChatMessage from "@/components/chat/ChatMessage";
 import ChatInput from "@/components/chat/ChatInput";
 import { BookOpen, Sparkles, AlertCircle, Loader2 } from "lucide-react";
+import RouteGuard from "@/components/auth/RouteGuard";
 
 export default function ChatPage() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -128,6 +129,7 @@ export default function ChatPage() {
   };
 
   return (
+    <RouteGuard>
     <div className="flex-1 flex flex-col sm:flex-row h-[calc(100vh-4rem)] overflow-hidden bg-slate-50">
       {/* Sidebar Conversations */}
       <ConversationList
@@ -186,5 +188,6 @@ export default function ChatPage() {
         <ChatInput onSendMessage={handleSendMessage} loading={sending} />
       </div>
     </div>
+    </RouteGuard>
   );
 }

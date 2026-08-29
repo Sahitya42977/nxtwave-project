@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     VERSION: str = "1.0.0"
     API_V1_STR: str = "/api"
     ENVIRONMENT: str = "development"
+    ALLOW_SQLITE_FALLBACK: bool = True
     PORT: int = 8000
     HOST: str = "0.0.0.0"
     
@@ -14,13 +15,13 @@ class Settings(BaseSettings):
     FRONTEND_URL: str = "http://localhost:3000"
     
     # Supabase
-    SUPABASE_URL: str = "https://placeholder.supabase.co"
-    SUPABASE_SERVICE_ROLE_KEY: str = "placeholder-service-role-key"
-    SUPABASE_ANON_KEY: str = "placeholder-anon-key"
+    SUPABASE_URL: Optional[str] = None
+    SUPABASE_SERVICE_ROLE_KEY: Optional[str] = None
+    SUPABASE_ANON_KEY: Optional[str] = None
     DATABASE_URL: Optional[str] = None
     
     # Gemini
-    GEMINI_API_KEY: str = "placeholder-gemini-key"
+    GEMINI_API_KEY: Optional[str] = None
     GEMINI_MODEL: str = "gemini-1.5-flash"
     EMBEDDING_MODEL: str = "models/text-embedding-004"
     
@@ -37,3 +38,6 @@ class Settings(BaseSettings):
     )
 
 settings = Settings()
+print("SUPABASE_URL:", settings.SUPABASE_URL)
+print("SUPABASE_ANON_KEY loaded:", bool(settings.SUPABASE_ANON_KEY))
+print("DATABASE_URL:", settings.DATABASE_URL)

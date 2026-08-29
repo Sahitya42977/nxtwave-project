@@ -7,6 +7,8 @@ from app.core.security import require_admin
 from app.schemas.documents import DocumentResponse, DocumentDetailResponse
 from app.services.document_service import document_service
 
+ALLOWED_UPLOAD_EXTENSIONS = (".pdf", ".xlsx", ".xlsm")
+
 router = APIRouter(prefix="/documents", tags=["Documents"])
 
 @router.post("/upload", response_model=DocumentResponse)
@@ -17,12 +19,13 @@ async def upload_document(
     db: Session = Depends(get_db)
 ):
     """
-    Admin: Upload a PDF document for text extraction, chunking, embedding, and vector indexing.
+    Admin: Upload a PDF or Excel document for text extraction, chunking, embedding, and vector indexing.
     """
-    if not file.filename.lower().endswith(".pdf"):
+    filename = (file.filename or "").lower()
+    if not any(filename.endswith(ext) for ext in ALLOWED_UPLOAD_EXTENSIONS):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Only PDF files are supported."
+            detail="Only PDF and Excel (.xlsx, .xlsm) files are supported."
         )
 
     file_bytes = await file.read()

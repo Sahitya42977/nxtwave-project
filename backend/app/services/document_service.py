@@ -7,6 +7,14 @@ from app.services.ingestion_service import ingestion_service
 from app.services.embedding_service import embedding_service
 
 class DocumentService:
+    def _get_ingestion_method(self, filename: str):
+        lowered = filename.lower()
+        if lowered.endswith(".pdf"):
+            return ingestion_service.process_pdf_into_chunks
+        if lowered.endswith((".xlsx", ".xlsm")):
+            return ingestion_service.process_excel_into_chunks
+        raise ValueError("Unsupported file type. Only PDF and Excel (.xlsx, .xlsm) are supported.")
+
     async def create_and_ingest_document(
         self,
         db: Session,
@@ -16,15 +24,13 @@ class DocumentService:
         uploaded_by_id: Optional[str] = None
     ) -> Document:
         """
-        Creates document record, saves PDF to storage, extracts text, chunks, embeds, and stores vectors.
+        Creates document record, saves PDF or Excel file to storage, extracts text, chunks, embeds, and stores vectors.
         """
         doc_id = str(uuid.uuid4())
         unique_filename = f"{doc_id}_{filename}"
-        
-        # 1. Save to storage
-        storage_path = await storage_service.upload_file(file_bytes, unique_filename)
 
-        # 2. Create DB record in PROCESSING state
+        storage_path = await storage_service.upload_file(file_bytes, unique_filename, content_type="application/octet-stream")
+
         doc_record = Document(
             id=doc_id,
             title=title,
@@ -39,11 +45,10 @@ class DocumentService:
         db.refresh(doc_record)
 
         try:
-            # 3. Extract text and create chunks
-            page_count, chunks_data = ingestion_service.process_pdf_into_chunks(file_bytes)
+            process_method = self._get_ingestion_method(filename)
+            page_count, chunks_data = process_method(file_bytes)
             doc_record.page_count = page_count
 
-            # 4. Generate embeddings and insert chunks
             for chunk_dict in chunks_data:
                 embedding_vector = embedding_service.generate_embedding(chunk_dict["content"])
                 chunk_record = DocumentChunk(
@@ -57,7 +62,6 @@ class DocumentService:
                 )
                 db.add(chunk_record)
 
-            # 5. Mark as READY
             doc_record.chunk_count = len(chunks_data)
             doc_record.status = "READY"
             doc_record.error_message = None

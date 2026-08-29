@@ -2,12 +2,39 @@ from fastapi import Depends, HTTPException, status, Header
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from typing import Optional
-from jose import jwt, JWTError
 from app.core.config import settings
 from app.db.database import get_db
 from app.db.models import Profile
 
 security = HTTPBearer(auto_error=False)
+
+def sync_profile_role(
+    db: Session,
+    user_id: str,
+    email: Optional[str] = None,
+    full_name: Optional[str] = None,
+    role: str = "student"
+) -> Profile:
+    """Ensure the local profile exists and stays synchronized with the authenticated role."""
+    profile = db.query(Profile).filter(Profile.id == user_id).first()
+    if not profile:
+        profile = Profile(
+            id=user_id,
+            email=email or f"{user_id}@campus.edu",
+            full_name=full_name or "Campus User",
+            role=role or "student"
+        )
+        db.add(profile)
+    else:
+        profile.email = email or profile.email
+        profile.full_name = full_name or profile.full_name
+        if role in {"student", "admin"} and profile.role != role:
+            profile.role = role
+
+    db.commit()
+    db.refresh(profile)
+    return profile
+
 
 def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(security),
@@ -23,38 +50,34 @@ def get_current_user(
     email = None
     role = "student"
     full_name = "Campus User"
+    is_local_dev = settings.ENVIRONMENT.lower() in {"development", "testing"}
 
     if credentials and credentials.credentials:
         token = credentials.credentials
         try:
-            # Decode JWT payload (without signature verification if testing, or with secret)
-            payload = jwt.decode(
-                token,
-                settings.JWT_SECRET,
-                algorithms=[settings.ALGORITHM],
-                options={"verify_signature": False}  # Supabase JWT signature
-            )
-            user_id = payload.get("sub")
-            email = payload.get("email")
-            user_metadata = payload.get("user_metadata", {})
-            full_name = user_metadata.get("full_name", email.split("@")[0] if email else "User")
-            role = user_metadata.get("role", "student")
-        except JWTError:
-            # If invalid token
+            from supabase import create_client
+            if not settings.SUPABASE_URL or not settings.SUPABASE_ANON_KEY:
+                raise ValueError("Supabase is not configured")
+            user = create_client(settings.SUPABASE_URL, settings.SUPABASE_ANON_KEY).auth.get_user(token).user
+            if not user:
+                raise ValueError("No authenticated user")
+            user_id = str(user.id)
+            email = user.email
+            full_name = (user.user_metadata or {}).get("full_name", email.split("@")[0] if email else "User")
+            role = (user.user_metadata or {}).get("role", "student")
+        except Exception:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid authentication token",
                 headers={"WWW-Authenticate": "Bearer"},
             )
-    elif x_user_id:
-        # Development / test header
+    elif x_user_id and is_local_dev:
         user_id = x_user_id
         role = x_user_role or "student"
         email = f"{user_id}@college.edu"
         full_name = f"User {user_id}"
     else:
-        # Fallback default dev profile if running in development mode
-        if settings.ENVIRONMENT == "development":
+        if is_local_dev:
             user_id = "00000000-0000-0000-0000-000000000001"
             email = "student@college.edu"
             full_name = "Demo Student"
@@ -73,20 +96,7 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # Ensure profile exists in DB
-    profile = db.query(Profile).filter(Profile.id == user_id).first()
-    if not profile:
-        profile = Profile(
-            id=user_id,
-            email=email or f"{user_id}@campus.edu",
-            full_name=full_name or "Campus User",
-            role=role or "student"
-        )
-        db.add(profile)
-        db.commit()
-        db.refresh(profile)
-
-    return profile
+    return sync_profile_role(db, user_id, email, full_name, role)
 
 def require_admin(current_user: Profile = Depends(get_current_user)) -> Profile:
     if current_user.role != "admin":

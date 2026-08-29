@@ -5,6 +5,7 @@ import Link from "next/link";
 import { api } from "@/lib/api";
 import { Conversation } from "@/lib/types";
 import { MessageSquare, Calendar, ArrowRight, Trash2, Plus } from "lucide-react";
+import RouteGuard from "@/components/auth/RouteGuard";
 
 export default function ConversationsPage() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -37,6 +38,7 @@ export default function ConversationsPage() {
   };
 
   return (
+    <RouteGuard>
     <div className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-10">
       <div className="flex items-center justify-between gap-4 mb-8">
         <div>
@@ -118,5 +120,6 @@ export default function ConversationsPage() {
         </div>
       )}
     </div>
+    </RouteGuard>
   );
 }

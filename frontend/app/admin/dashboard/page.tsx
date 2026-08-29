@@ -20,6 +20,7 @@ import {
 export default function AdminDashboardPage() {
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     loadStats();
@@ -28,21 +29,12 @@ export default function AdminDashboardPage() {
   const loadStats = async () => {
     try {
       setLoading(true);
+      setError(null);
       const data = await api.getAdminStats();
       setStats(data);
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to load admin stats", err);
-      // Fallback default state
-      setStats({
-        total_users: 1,
-        total_documents: 0,
-        ready_documents: 0,
-        processing_documents: 0,
-        failed_documents: 0,
-        total_chunks: 0,
-        total_conversations: 0,
-        total_questions: 0,
-      });
+      setError(err.response?.data?.detail || "Unable to load admin statistics.");
     } finally {
       setLoading(false);
     }
@@ -69,6 +61,8 @@ export default function AdminDashboardPage() {
           Manage Documents
         </Link>
       </div>
+
+      {error && <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">{error}</div>}
 
       {/* Metrics Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">

@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
-import { BookOpen, ArrowRight, Shield, User, Lock, Mail, AlertCircle } from "lucide-react";
+import { BookOpen, ArrowRight, Lock, Mail, AlertCircle } from "lucide-react";
+import { authService } from "@/lib/auth";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -25,50 +26,22 @@ export default function LoginPage() {
       });
 
       if (authError) {
-        // If placeholder Supabase or credentials failed, allow smooth local fallback for evaluation
-        if (email.includes("admin")) {
-          localStorage.setItem("campusrag_demo_user", JSON.stringify({
-            id: "00000000-0000-0000-0000-000000000002",
-            email,
-            full_name: "Demo Admin",
-            role: "admin"
-          }));
-          router.push("/admin/dashboard");
-          return;
-        } else {
-          localStorage.setItem("campusrag_demo_user", JSON.stringify({
-            id: "00000000-0000-0000-0000-000000000001",
-            email,
-            full_name: "Demo Student",
-            role: "student"
-          }));
-          router.push("/chat");
-          return;
-        }
+        throw authError;
       }
 
       if (data.user) {
-        const role = data.user.user_metadata?.role || "student";
-        if (role === "admin") {
-          router.push("/admin/dashboard");
+        const profile = await authService.getCurrentUser();
+        const nextPath = new URLSearchParams(window.location.search).get("next");
+        if (profile?.role === "admin") {
+          router.push(nextPath?.startsWith("/admin") ? nextPath : "/admin/dashboard");
         } else {
-          router.push("/chat");
+          router.push(nextPath?.startsWith("/admin") ? "/chat" : nextPath || "/chat");
         }
       }
     } catch (err: any) {
       setError(err.message || "Failed to sign in. Please check your credentials.");
     } finally {
       setLoading(false);
-    }
-  };
-
-  const handleQuickDemo = (role: "student" | "admin") => {
-    if (role === "admin") {
-      setEmail("admin@college.edu");
-      setPassword("Admin@123456");
-    } else {
-      setEmail("student@college.edu");
-      setPassword("Student@123456");
     }
   };
 
@@ -134,31 +107,6 @@ export default function LoginPage() {
             <ArrowRight className="w-4 h-4" />
           </button>
         </form>
-
-        {/* Quick Demo Credentials */}
-        <div className="mt-8 pt-6 border-t border-slate-100">
-          <p className="text-xs font-medium text-slate-400 text-center uppercase tracking-wider mb-3">
-            Quick Fill Demo Accounts
-          </p>
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => handleQuickDemo("student")}
-              className="px-3 py-2 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg flex items-center justify-center gap-1.5 transition-colors"
-            >
-              <User className="w-3.5 h-3.5 text-indigo-600" />
-              Student Demo
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickDemo("admin")}
-              className="px-3 py-2 text-xs font-medium text-purple-700 bg-purple-50 hover:bg-purple-100 rounded-lg flex items-center justify-center gap-1.5 transition-colors"
-            >
-              <Shield className="w-3.5 h-3.5 text-purple-600" />
-              Admin Demo
-            </button>
-          </div>
-        </div>
 
         <p className="text-center text-sm text-slate-500 mt-6">
           Don&apos;t have an account?{" "}

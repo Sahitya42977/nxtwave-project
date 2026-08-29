@@ -1,4 +1,5 @@
 import math
+import re
 from typing import List, Dict, Any, Tuple
 from sqlalchemy.orm import Session
 from app.db.models import Document, DocumentChunk
@@ -14,6 +15,23 @@ def cosine_similarity(v1: List[float], v2: List[float]) -> float:
         return 0.0
     return dot / (norm1 * norm2)
 
+
+def lexical_overlap_score(query: str, text: str) -> float:
+    if not query or not text:
+        return 0.0
+
+    q_tokens = {token for token in re.findall(r"[a-z0-9]+", query.lower()) if token}
+    t_tokens = {token for token in re.findall(r"[a-z0-9]+", text.lower()) if token}
+    if not q_tokens or not t_tokens:
+        return 0.0
+
+    overlap = q_tokens & t_tokens
+    if not overlap:
+        return 0.0
+
+    return len(overlap) / max(len(q_tokens), 1)
+
+
 class RetrievalService:
     def retrieve_relevant_chunks(
         self,
@@ -27,8 +45,8 @@ class RetrievalService:
         Applies a relevance threshold to prevent hallucinated/unrelated context.
         """
         query_embedding = embedding_service.generate_query_embedding(query)
-        
-        # Get all chunks belonging to READY documents
+        query_tokens = re.findall(r"[a-z0-9]+", query.lower())
+
         chunks_with_doc = (
             db.query(DocumentChunk, Document.title)
             .join(Document, DocumentChunk.document_id == Document.id)
@@ -40,11 +58,14 @@ class RetrievalService:
         for chunk, doc_title in chunks_with_doc:
             if not chunk.embedding:
                 continue
-            sim = cosine_similarity(query_embedding, chunk.embedding)
-            if sim >= threshold:
-                scored_chunks.append((sim, chunk, doc_title))
 
-        # Sort by similarity score descending
+            sim = cosine_similarity(query_embedding, chunk.embedding)
+            lexical_score = lexical_overlap_score(query, chunk.content)
+            final_score = max(sim, lexical_score)
+
+            if final_score >= threshold:
+                scored_chunks.append((final_score, chunk, doc_title))
+
         scored_chunks.sort(key=lambda x: x[0], reverse=True)
         top_results = scored_chunks[:top_k]
 
